@@ -153,3 +153,14 @@ def test_a_long_note_is_sent_in_pieces_the_server_can_answer_in_time(tmp_path, m
     vault = _env(tmp_path, monkeypatch)
     (vault / "Книга.md").write_text("\n\n".join(f"абзац {i} " + "слово " * 200 for i in range(40)), encoding="utf-8")
     assert asyncio.run(brain_index.update(vault, _Slow()))["indexed"] == 1
+
+
+def test_an_empty_note_does_not_stop_the_index(tmp_path, monkeypatch):
+    """29.11.2026: one note with no text raised AxisError and every note after it stayed unindexed."""
+    vault = _env(tmp_path, monkeypatch)
+    (vault / "Повна.md").write_text("пробій рівня", encoding="utf-8")
+    (vault / "Порожня.md").write_text("  \n\n", encoding="utf-8")
+    os.utime(vault / "Повна.md", (time.time() - 60,) * 2)  # the empty one is newer, so it is read first
+    result = asyncio.run(brain_index.update(vault, _Embedder()))
+    assert result["status"] == "ok" and result["parts"] == 1
+    assert asyncio.run(brain_index.update(vault, _Embedder()))["indexed"] == 0
