@@ -67,6 +67,12 @@ TOOL_GRANTS: Dict[str, Tuple[str, ...]] = {
     "sam": (WEB_SEARCH, WEB_FETCH, ARCHIVE_SEARCH, ARCHIVE_READ, NOTE_WRITE, ASK_AGENT,
             MATERIAL_LIST, MATERIAL_READ, VIDEO_DIGEST, TABLE_SAVE, RUN_PYTHON, MARKET_DATA, PUBLIC_RESEARCH, PAPER_TRADE, PAPER_BET,
             STRATEGY, TRADE_ODDS),
+    # 29.11.2026, agents on Claude Code: research, own notes and tables, the sandbox. Nothing outbound.
+    "eva": (WEB_SEARCH, WEB_FETCH, ARCHIVE_SEARCH, ARCHIVE_READ, NOTE_WRITE, MATERIAL_LIST, MATERIAL_READ,
+            VIDEO_DIGEST, TABLE_SAVE, RUN_PYTHON),
+    "fin": (WEB_SEARCH, WEB_FETCH, NOTE_WRITE, MATERIAL_LIST, MATERIAL_READ, TABLE_SAVE, RUN_PYTHON),
+    "kira": (NOTE_WRITE, MATERIAL_LIST, MATERIAL_READ),
+    "marshal": (WEB_SEARCH, WEB_FETCH, ARCHIVE_SEARCH, ARCHIVE_READ, NOTE_WRITE, MATERIAL_LIST, MATERIAL_READ),
 }
 #: Per-agent caps above the common ones: Sam reads markets all day (Andrii, 19.11.2026: he must work autonomously).
 AGENT_LIMITS: Dict[str, Dict[str, int]] = {"sam": {"web_search": 80, "web_fetch": 200, "market_data": 1000,
@@ -95,7 +101,8 @@ DAILY_LIMITS: Dict[str, int] = {WEB_SEARCH: 30, WEB_FETCH: 60, ARCHIVE_SEARCH: 1
                                 # Photos and videos sent to the bot (src/media_vision.py), ~1-2 cents a minute of video.
                                 "media_view": 40}
 #: The agent's own Obsidian folder, the only place ``note_write`` writes.
-NOTE_DIRS: Dict[str, str] = {"trainer": "Health_Coach", "sam": "Сем"}
+NOTE_DIRS: Dict[str, str] = {"trainer": "Health_Coach", "sam": "Сем", "eva": "Єва", "fin": "Фін", "kira": "Кіра",
+                             "marshal": "Маршал"}
 
 SEARCH_TIMEOUT_S = 60
 FETCH_TIMEOUT_S = 15

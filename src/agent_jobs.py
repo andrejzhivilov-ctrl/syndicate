@@ -11,11 +11,12 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 from urllib.parse import urlparse
 
 import structlog
 
+from src.agent_chat import PERSONAS
 from src.data_paths import ensure_dir
 
 logger = structlog.get_logger(__name__)
@@ -139,9 +140,19 @@ def plan_note(agent: str) -> Optional[str]:
     return text[:MAX_BRIEF] or None
 
 
+def _voice(agent: str, text: str) -> Tuple[str, str]:
+    """Which bot speaks. Andrii, 29.11.2026: Telegram has only Eva (and Tyler); her subagents report through her."""
+    from src import claude_runtime
+
+    if agent != "eva" and agent in claude_runtime.enabled() and "eva" in claude_runtime.enabled():
+        return "eva", f"{PERSONAS[agent][0]}:\n{text}"
+    return agent, text
+
+
 async def _deliver(agent: str, text: str, gateway: Any, missing: str) -> Dict[str, Any]:
     owner = await gateway.owner_user_id() if text and gateway else None
-    sent = bool(owner) and await gateway.send(agent, owner, text)
+    bot, body = _voice(agent, text) if text else (agent, text)
+    sent = bool(owner) and await gateway.send(bot, owner, body)
     return {"status": "ok" if sent else "unavailable", "sent": sent,
             **({} if sent else {"reason": missing if not text else "telegram_unavailable"})}
 
@@ -155,6 +166,9 @@ async def _hermes_turn(agent: str, prompt: str, gateway: Any, missing: str) -> D
         return {"status": "unavailable", "sent": False, "reason": "hermes_not_enabled" if owner else "no_owner"}
     # Searching and writing notes at night takes longer than a chat turn.
     reply = await hermes_gateway.hermes_chat(agent, prompt, owner, timeout_s=NIGHT_TURN_TIMEOUT_S)
+    if reply.get("runtime") == "claude" and reply.get("status") == "unavailable":
+        # A spent limit must not send Andrii one error per scheduled job; the journal keeps the reason.
+        return {"status": "unavailable", "sent": False, "reason": reply.get("reason", missing)}
     text = str(reply.get("response") or "").strip()
     if text.strip(" .!«»\"'") == QUIET:
         return {"status": "ok", "sent": False, "reason": "nothing_for_owner"}

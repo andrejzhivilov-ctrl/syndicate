@@ -1707,10 +1707,10 @@ class EvaOrchestrator:
         return result
 
     async def _telegram_chat(self, source: str, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """Free text to a director's bot is a conversation (Eva keeps her own path).
+        """Free text to a director's bot is a conversation.
 
-        Returns None when the message is not chat (commands, Eva) so the regular
-        task routing handles it.
+        Returns None when the message is not chat (commands; Eva unless she runs on
+        Claude Code) so the regular task routing handles it.
         """
         from src.agent_chat import PERSONAS, bot_only_reply, chat_reply, chat_text, lessons_note, pool_command
         from src.vault_paths import BOT_ONLY_IDS
@@ -1721,7 +1721,10 @@ class EvaOrchestrator:
         known = agent_id in PERSONAS or agent_id in BOT_ONLY_IDS
         # Alice's bot has no agent behind it since 04.11: a photo or voice note gets
         # the same honest reply as text instead of a retired route.
-        if not known or (command is None and (agent_id == "eva" or (text is None and agent_id != "alice"))):
+        from src import claude_runtime
+
+        own_path = agent_id == "eva" and (text is None or "eva" not in claude_runtime.enabled())
+        if not known or (command is None and (own_path or (text is None and agent_id != "alice"))):
             return None
         from src.agents.eva_access import extract_telegram_chat_id
 

@@ -258,6 +258,8 @@ services:
       OBSIDIAN_VAULT_DIR: /data/obsidian
       # Agents answered by their Hermes container; empty keeps every agent on the direct path.
       EVA_HERMES_AGENTS: ${EVA_HERMES_AGENTS:-}
+      # Agents answered by Claude Code through claude-runner (deploy/docker-compose.claude.yml); wins over Hermes.
+      EVA_CLAUDE_AGENTS: ${EVA_CLAUDE_AGENTS:-}
       # Monthly USD for Hermes learning across all agents; Andrii set 5 while the balance is low.
       HERMES_LEARNING_BUDGET_USD: ${HERMES_LEARNING_BUDGET_USD:-5}
       # Jobs of the fixed schedule Andrii switched on (src/agent_schedule.py); empty runs none.
