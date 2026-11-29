@@ -1,15 +1,18 @@
-# Claude Code for SYNDICATE's agents (29.11.2026). The model has no terminal: runner.py turns built-in
-# tools off; the only way to act is the gateway. Pinned CLI version, no auto-update.
+# Claude Code for SYNDICATE's agents (29.11.2026). Eva works here as a full Claude Code (terminal, files,
+# web, her repository copy in /data/work); her subagents get no terminal (runner.py). No production data,
+# Docker or Vault inside. Pinned CLI version, no auto-update.
 FROM node:22-slim
 ARG CLAUDE_VERSION=2.1.332
-RUN apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3 python3-venv python3-pip ca-certificates git curl jq ripgrep ffmpeg less procps \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g --no-fund --no-audit "@anthropic-ai/claude-code@${CLAUDE_VERSION}" \
     && npm cache clean --force \
     && claude --version \
-    && useradd --uid 10001 --home-dir /data --shell /usr/sbin/nologin runner \
+    && useradd --uid 10001 --home-dir /data --shell /bin/bash runner \
     && mkdir -p /data && chown 10001:10001 /data
-ENV HOME=/data DISABLE_AUTOUPDATER=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV HOME=/data DISABLE_AUTOUPDATER=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    PATH=/data/.local/bin:$PATH PIP_USER=1 PIP_BREAK_SYSTEM_PACKAGES=1
 COPY runner.py /srv/runner.py
 USER 10001:10001
 EXPOSE 8700

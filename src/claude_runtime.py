@@ -28,6 +28,8 @@ SUBAGENTS = {"eva": ("trainer", "fin", "sam", "kira", "marshal")}
 SESSION_MAX_AGE_S = 24 * 3600
 SESSION_MAX_TURNS = 30
 CHAT_TIMEOUT_S = 240
+#: Eva codes and builds in her workshop (deploy/claude/runner.py): a task may take most of an hour.
+AGENT_TIMEOUT_S = {"eva": 3000}
 REASONS = {"subscription_limit": "вичерпано ліміт підписки Claude, спробуй пізніше",
            "not_logged_in": "запускач не залогінений у Claude (потрібен setup-token)",
            "timeout": "відповідь не вклалася в час", "unreachable": "запускач Claude не відповідає"}
@@ -82,6 +84,7 @@ async def chat(agent: str, prompt: str, notes: str, tokens: Dict[str, str], runn
                timeout_s: float = CHAT_TIMEOUT_S, transport: Any = None) -> Dict[str, Any]:
     """One turn. A lost session starts a new one once; every failure is told to Andrii in words."""
     names = (agent, *SUBAGENTS.get(agent, ()))
+    timeout_s = max(timeout_s, AGENT_TIMEOUT_S.get(agent, 0))
     resumed = session_for(agent)
     body = {"agent": agent, "prompt": prompt, "notes": notes, "session": resumed, "timeout": int(timeout_s),
             "tokens": {n: tokens[n] for n in names}, "models": {n: model_for(MODEL_KEYS[n]) for n in names}}

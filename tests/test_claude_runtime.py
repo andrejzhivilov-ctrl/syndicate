@@ -27,6 +27,7 @@ def souls(tmp_path, monkeypatch):
     for name in TEAM:
         (tmp_path / f"{name}.md").write_text(f"soul of {name}", encoding="utf-8")
     monkeypatch.setattr(runner, "SOULS", tmp_path)
+    monkeypatch.setattr(runner, "LIVE_SOULS", tmp_path / "no-live-souls")
 
 
 def _body(agent, names, **extra):
@@ -47,14 +48,67 @@ def test_one_agent_gets_only_its_own_gateway_and_no_built_in_tools(souls, tmp_pa
     assert not any(flag in command for flag in ("--dangerously-skip-permissions", "--bare"))
 
 
-def test_eva_delegates_to_subagents_that_each_keep_their_own_gateway(souls, tmp_path):
+def test_eva_is_a_full_claude_code_and_her_subagents_keep_only_their_gateway(souls, tmp_path):
+    """Andrii, 29.11.2026 (requirement changed): Eva codes, builds and tunes her team herself."""
     command, _ = runner.build(_body("eva", TEAM, session="12345678-1234-1234-1234-123456789abc"), tmp_path)
-    assert command[command.index("--tools") + 1] == "Agent" and "--resume" in command
+    assert "--tools" not in command and "--allowedTools" not in command and "--resume" in command
+    assert command[command.index("--permission-mode") + 1] == "bypassPermissions"
+    assert "--append-system-prompt-file" in command and "--system-prompt-file" not in command  # Claude Code's own prompt stays
+    assert "--strict-mcp-config" not in command  # connectors she adds herself load
+    system = (tmp_path / "system.md").read_text(encoding="utf-8")
+    assert "У main не пуш і PR не зливай" in system and "ніколи не друкуй" in system
     team = json.loads((tmp_path / "agents.json").read_text(encoding="utf-8"))
     assert sorted(team) == ["fin", "kira", "marshal", "sam", "trainer"]
     sam = team["sam"]
-    assert sam["tools"] == ["mcp__syndicate_sam__*"]
+    assert sam["tools"] == ["mcp__syndicate_sam__*"] and "Термінала" in sam["prompt"]
     assert sam["mcpServers"][0]["syndicate_sam"]["url"].endswith("/hermes/sam/mcp")
+
+
+def test_a_soul_eva_tuned_wins_and_only_eva_gets_the_github_token(souls, tmp_path, monkeypatch):
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "sam.md").write_text("Сем, налаштований Євою", encoding="utf-8")
+    monkeypatch.setattr(runner, "LIVE_SOULS", live)
+    assert runner.soul("sam") == "Сем, налаштований Євою" and runner.soul("fin") == "soul of fin"
+    monkeypatch.setenv("GITHUB_TOKEN", "gh")
+    monkeypatch.setenv("RUNNER_TOKEN", "door")
+    assert runner.environment("eva")["GITHUB_TOKEN"] == "gh" and "RUNNER_TOKEN" not in runner.environment("eva")
+    sam = runner.environment("sam")
+    assert "GITHUB_TOKEN" not in sam and sam["CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS"] == "1"
+
+
+def test_the_workshop_is_cloned_once_and_the_token_never_reaches_argv(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "WORKSPACE", tmp_path / "work" / "syndicate")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if command[:2] == ["git", "clone"]:
+            (tmp_path / "work" / "syndicate" / ".git").mkdir(parents=True)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    assert runner.prepare_workspace(run) == "no_github_token" and not calls
+    monkeypatch.setenv("GITHUB_TOKEN", "secret-gh-token")
+    assert runner.prepare_workspace(run) == "cloned"
+    assert runner.prepare_workspace(run) == "ready"
+    assert not any("secret-gh-token" in part for command in calls for part in command)
+    assert runner.workdir("eva", "/tmp/x") == str(tmp_path / "work" / "syndicate")
+    assert runner.workdir("sam", "/tmp/x") != runner.workdir("eva", "/tmp/x")
+
+
+def test_eva_gets_time_for_engineering_work(tmp_path, monkeypatch):
+    monkeypatch.setenv("EVA_DATA_DIR", str(tmp_path))
+    seen = []
+
+    def handle(request):
+        seen.append(json.loads(request.content)["timeout"])
+        return httpx.Response(200, json={"status": "ok", "response": "так", "session_id": "s"})
+
+    asyncio.run(claude_runtime.chat("eva", "x", "", {n: TOKEN for n in TEAM}, "t", transport=httpx.MockTransport(handle)))
+    asyncio.run(claude_runtime.chat("sam", "x", "", {"sam": TOKEN}, "t", transport=httpx.MockTransport(handle)))
+    assert seen == [claude_runtime.AGENT_TIMEOUT_S["eva"], claude_runtime.CHAT_TIMEOUT_S]
+    assert claude_runtime.AGENT_TIMEOUT_S["eva"] <= runner.MAX_TIMEOUT_S
 
 
 @pytest.mark.parametrize("bad", [
