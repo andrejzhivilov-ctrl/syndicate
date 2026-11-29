@@ -145,8 +145,7 @@ def _voice(agent: str, text: str) -> Tuple[str, str]:
     from src import claude_runtime
 
     if agent != "eva" and agent in claude_runtime.enabled() and "eva" in claude_runtime.enabled():
-        return "eva", f"{PERSONAS[agent][0]}:
-{text}"
+        return "eva", f"{PERSONAS[agent][0]}:\n{text}"
     return agent, text
 
 
