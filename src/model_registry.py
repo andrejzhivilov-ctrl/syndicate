@@ -39,6 +39,9 @@ DEFAULTS = {
     "OR_GPT_LUNA": "openai/gpt-6-luna",
     "OR_GPT_SOL": "openai/gpt-6.1-sol",
     "OR_GROK": "x-ai/grok-4.7",
+    # 29.11.2026: Claude Code CLI aliases for the agents on Andrii's subscription (src/claude_runtime.py).
+    "CLI_HAIKU": "haiku",
+    "CLI_SONNET": "sonnet",
     # Gateway web search (src/hermes_tools.py): $1/M tokens + $0.005 a search on 06.11.2026.
     "OR_SONAR": "perplexity/sonar",
     "OR_SONAR_PRO": "perplexity/sonar-pro",

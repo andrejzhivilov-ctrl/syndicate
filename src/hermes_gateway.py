@@ -21,8 +21,9 @@ from typing import Any, AsyncIterator, Dict, List, Mapping, Optional, Tuple
 import httpx
 import structlog
 
-from src import hermes_tools, sam_public_sources
+from src import claude_runtime, hermes_tools, sam_public_sources
 from src.agent_chat import MILITARY_NOTE, _screen
+from src.agents.kira import detect_crisis
 from src.data_paths import ensure_dir
 from src.llm_router import AGENT_PROFILES, BASE
 from src.model_registry import model_for
@@ -42,6 +43,11 @@ AGENT_ACTIONS: Dict[str, Tuple[str, ...]] = {
     # Sam (19.11.2026): the deterministic confluence/risk engine scores a setup and checks portfolio risk.
     # trade_decision stays out: a decision is Andrii's button, not the agent's call.
     "sam": ("evaluate_setup", "portfolio_risk"),
+    # 29.11.2026, agents on Claude Code: no deterministic actions yet, only gateway tools.
+    "eva": (),
+    "fin": (),
+    "kira": (),
+    "marshal": (),
 }
 CHAT = "chat"
 LEARNING = "learning"
@@ -62,9 +68,9 @@ def set_master(key: Optional[str]) -> None:
 
 
 def enabled_agents() -> List[str]:
-    """Agents switched to Hermes on this server; the rest keep the direct chat path."""
+    """Agents with a full agent runtime (Hermes or Claude Code); the rest keep the direct chat path."""
     named = {part.strip() for part in os.environ.get("EVA_HERMES_AGENTS", "").split(",")}
-    return sorted(named & AGENT_ACTIONS.keys())
+    return sorted((named | set(claude_runtime.enabled())) & AGENT_ACTIONS.keys())
 
 
 def agent_token(agent: str, master: Optional[str] = None) -> Optional[str]:
@@ -181,10 +187,11 @@ def _schema(required: List[str], **fields: Any) -> Dict[str, Any]:
 
 def _tools(agent: str) -> List[Dict[str, Any]]:
     text = {"type": "string"}
+    actions = [{"name": "agent_action", "description": "Run one of your own deterministic actions; numbers come from here.",
+                "inputSchema": _schema(["action"], action={"type": "string", "enum": list(AGENT_ACTIONS[agent])},
+                                       params={"type": "object"})}] if AGENT_ACTIONS[agent] else []
     return [
-        {"name": "agent_action", "description": "Run one of your own deterministic actions; numbers come from here.",
-         "inputSchema": _schema(["action"], action={"type": "string", "enum": list(AGENT_ACTIONS[agent])},
-                                params={"type": "object"})},
+        *actions,
         {"name": "hub_search", "description": "Search the shared hubs of skills, prompts and MCP servers.",
          "inputSchema": _schema(["query"], query=text)},
         {"name": "hub_read", "description": "Read one hub entry by the id hub_search gave.",
@@ -491,12 +498,20 @@ async def mcp_reply(agent: str, message: Mapping[str, Any], orchestrator: Any) -
 
 async def hermes_chat(agent: str, text: str, owner: str, lessons: str = "", *,
                       transport: Any = None, timeout_s: float = CHAT_TIMEOUT_S) -> Dict[str, Any]:
-    """One turn in the agent's Hermes. ``unavailable`` lets the caller use the direct path."""
-    screened = _screen(agent, text)
+    """One turn in the agent's runtime: Claude Code when switched over, else its Hermes.
+    Hermes' ``unavailable`` lets the caller use the direct path."""
+    # Eva may hand the message to Kira, so her crisis screen covers Eva's chat too.
+    screened = _screen("kira" if agent == "eva" and detect_crisis(text) else agent, text)
     if screened is not None:
         return screened
     military = is_military(text)
     notes = [note for note in (lessons, MILITARY_NOTE if military else "") if note]
+    if agent in claude_runtime.enabled():
+        result = await claude_runtime.chat(
+            agent, _mask(text), "\n\n".join(notes), {name: agent_token(name) or "" for name in AGENT_ACTIONS},
+            agent_token("claude-runner") or "", timeout_s=max(timeout_s, claude_runtime.CHAT_TIMEOUT_S),
+            transport=transport)
+        return {**result, **({"military_trigger": True} if military else {})}
     messages = [*({"role": "system", "content": note} for note in notes), {"role": "user", "content": _mask(text)}]
     headers = {"Authorization": f"Bearer {agent_token(agent)}", "X-Hermes-Session-Key": f"telegram-{owner}"}
     url = os.environ.get("EVA_HERMES_URL_TEMPLATE", "http://{agent}-hermes:8642").format(agent=agent)

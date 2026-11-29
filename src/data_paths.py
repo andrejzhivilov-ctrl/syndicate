@@ -55,6 +55,8 @@ DIRS = {
     "sam_strategies": "sam_strategies",
     # Every move of every agent, the same as the Second Brain's journals, in full (src/brain.py, 20.11.2026).
     "brain": "brain",
+    # Which Claude Code session each agent resumes (src/claude_runtime.py, 29.11.2026).
+    "claude_sessions": "claude_sessions",
     # The rebuildable meaning index of the whole vault (src/brain_index.py, 20.11.2026).
     "brain_index": "brain_index",
     # Skill proposals and Andrii's decisions for Eva's report (src/skill_approval.py, 16.11.2026).
