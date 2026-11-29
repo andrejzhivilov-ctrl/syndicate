@@ -161,7 +161,8 @@ async def update(root: Path, embedder: Any, index: Optional[Index] = None, budge
         for start in range(0, len(pieces), BATCH):
             vectors += await embedder.embed([f"{path}\n{h}\n{t}" for h, t in pieces[start:start + BATCH]])
         index.drop([path])
-        index.add([{"path": path, "heading": h, "text": t[:EXCERPT_CHARS]} for h, t in pieces], vectors)
+        if pieces:  # a note with no text is only remembered as read: an empty block broke the whole run
+            index.add([{"path": path, "heading": h, "text": t[:EXCERPT_CHARS]} for h, t in pieces], vectors)
         index.files[path] = {"mtime": current[path], "hash": digest, "parts": len(pieces)}
         spent += len(pieces)
         done += 1
