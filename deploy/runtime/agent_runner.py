@@ -1288,6 +1288,16 @@ async def _verify_generic_webhook(
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
 
+SWITCHED_OFF = "Цього агента вимкнено. Пиши Єві."
+
+
+def switched_off(agent_id: str) -> bool:
+    """Andrii, 29.11.2026: only the bots in EVA_TELEGRAM_AGENTS answer (unset = all, as before).
+    Alice stays: she carries the air-alert, power and water notices, not an agent's work."""
+    named = {name.strip() for name in os.environ.get("EVA_TELEGRAM_AGENTS", "").split(",") if name.strip()}
+    return bool(named) and agent_id not in named and agent_id != ALERT_BOT
+
+
 @app.post("/webhook/telegram/{agent_id}")
 async def telegram_webhook(
     agent_id: str,
@@ -1320,6 +1330,9 @@ async def telegram_webhook(
         logger.warning("telegram_non_owner_dropped", agent_id=agent_id)
         return {"ok": True}
 
+    if switched_off(agent_id):
+        await gateway.send(agent_id, str(message["chat_id"]), SWITCHED_OFF)
+        return {"ok": True}
     if message["kind"] == "callback" and await _skill_decision(state, gateway, agent_id, message):
         return {"ok": True}
     handler = _FILE_HANDLERS.get(message["kind"])

@@ -21,10 +21,9 @@ from src.model_registry import model_for
 
 logger = structlog.get_logger(__name__)
 
-#: agent -> model registry key. Haiku for the everyday ones (token economy), Sonnet where judgement matters.
-MODEL_KEYS = {"eva": "CLI_SONNET", "trainer": "CLI_HAIKU", "fin": "CLI_HAIKU", "sam": "CLI_SONNET",
-              "kira": "CLI_HAIKU", "marshal": "CLI_SONNET"}
-SUBAGENTS = {"eva": ("trainer", "fin", "sam", "kira", "marshal")}
+#: agent -> model registry key. Andrii, 29.11.2026: Eva is the only agent; the others were removed.
+MODEL_KEYS = {"eva": "CLI_SONNET"}
+SUBAGENTS: Dict[str, tuple] = {}
 SESSION_MAX_AGE_S = 24 * 3600
 SESSION_MAX_TURNS = 30
 CHAT_TIMEOUT_S = 240
