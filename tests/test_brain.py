@@ -138,3 +138,18 @@ def test_a_note_bigger_than_the_day_budget_waits_for_the_night(tmp_path, monkeyp
     assert day["indexed"] == 1 and day["waiting"] == 1
     night = asyncio.run(brain_index.update(vault, _Embedder(), budget=brain_index.RUN_BUDGET))
     assert night["indexed"] == 1 and night["waiting"] == 0
+
+
+def test_a_long_note_is_sent_in_pieces_the_server_can_answer_in_time(tmp_path, monkeypatch):
+    """22-29.11.2026: 16 parts took 34 s against a 30 s timeout, so the index never moved."""
+    from src.embeddings import EmbeddingUnavailable
+
+    class _Slow(_Embedder):
+        async def embed(self, texts):
+            if len(texts) * 2.5 >= 30 / 2:  # ~2.5 s a part on the server's CPU; keep half the timeout spare
+                raise EmbeddingUnavailable("timeout")
+            return await super().embed(texts)
+
+    vault = _env(tmp_path, monkeypatch)
+    (vault / "Книга.md").write_text("\n\n".join(f"абзац {i} " + "слово " * 200 for i in range(40)), encoding="utf-8")
+    assert asyncio.run(brain_index.update(vault, _Slow()))["indexed"] == 1

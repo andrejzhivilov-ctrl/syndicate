@@ -40,7 +40,9 @@ RUN_BUDGET = 300
 #: changed notes, so the agents keep the CPU; a note bigger than that waits for the night.
 DAY_BUDGET = 30
 NIGHT = (21, 7)
-BATCH = 16
+#: Parts in one request. 16 took 34 s on the server, past the client's 30 s timeout, so from 22.11 to
+#: 29.11.2026 every run failed on its first long note. 4 take ~10 s.
+BATCH = 4
 
 
 def budget_now(now: Optional[datetime] = None) -> int:
