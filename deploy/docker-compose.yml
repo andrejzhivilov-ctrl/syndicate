@@ -260,6 +260,8 @@ services:
       EVA_HERMES_AGENTS: ${EVA_HERMES_AGENTS:-}
       # Agents answered by Claude Code through claude-runner (deploy/docker-compose.claude.yml); wins over Hermes.
       EVA_CLAUDE_AGENTS: ${EVA_CLAUDE_AGENTS:-}
+      # Bots that answer in Telegram (29.11.2026: eva); empty keeps every bot. Alice's alerts always stay.
+      EVA_TELEGRAM_AGENTS: ${EVA_TELEGRAM_AGENTS:-}
       # Monthly USD for Hermes learning across all agents; Andrii set 5 while the balance is low.
       HERMES_LEARNING_BUDGET_USD: ${HERMES_LEARNING_BUDGET_USD:-5}
       # Jobs of the fixed schedule Andrii switched on (src/agent_schedule.py); empty runs none.
