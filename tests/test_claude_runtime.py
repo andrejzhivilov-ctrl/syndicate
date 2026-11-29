@@ -130,3 +130,31 @@ def test_new_agents_get_gateway_tools_and_no_empty_action_tool():
 def test_eva_free_text_reaches_claude_only_when_switched_over():
     source = (ROOT / "src" / "orchestrator.py").read_text(encoding="utf-8")
     assert 'own_path = agent_id == "eva" and (text is None or "eva" not in claude_runtime.enabled())' in source
+
+
+def test_subagent_reports_come_through_eva_and_a_spent_limit_sends_nothing(tmp_path, monkeypatch):
+    from src import agent_jobs
+
+    monkeypatch.setenv("EVA_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EVA_CLAUDE_AGENTS", "eva,sam")
+    sent = []
+
+    class Gateway:
+        async def owner_user_id(self):
+            return "1"
+
+        async def send(self, agent, owner, text):
+            sent.append((agent, text))
+            return True
+
+    answers = iter([{"status": "completed", "runtime": "claude", "response": "Звіт"},
+                    {"status": "unavailable", "runtime": "claude", "reason": "subscription_limit", "response": "Не можу"}])
+
+    async def chat(*args, **kwargs):
+        return next(answers)
+
+    monkeypatch.setattr(hermes_gateway, "hermes_chat", chat)
+    assert asyncio.run(agent_jobs.handle("sam", {"kind": "report", "text": "t"}, Gateway()))["sent"]
+    assert sent == [("eva", "Сем:\nЗвіт")]
+    limited = asyncio.run(agent_jobs.handle("sam", {"kind": "report", "text": "t"}, Gateway()))
+    assert limited["reason"] == "subscription_limit" and len(sent) == 1
