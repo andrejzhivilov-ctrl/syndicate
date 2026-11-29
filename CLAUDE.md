@@ -1,0 +1,2 @@
+@AGENTS.md
+@docs/OPERATOR_RULES.md
