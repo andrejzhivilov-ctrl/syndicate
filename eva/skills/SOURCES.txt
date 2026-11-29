@@ -1,0 +1,9 @@
+lorebase f8ad025
+premortem 1ded0f1
+superpowers 22f0b46
+watch 03ceb42 (bradautomates/claude-video, MIT; reviewed by hand 2026-11-18, not scanned)
+ui-ux-pro-max 2de1134 (nextlevelbuilder/ui-ux-pro-max-skill, MIT; reviewed by hand 2026-11-19: local data search only)
+find-animation-opportunities 64eb3de (emilkowalski/skills, MIT; reviewed by hand 2026-11-19: instructions only)
+scanned with cisco-ai-skill-scanner on 2026-11-04
+frontend-design — github.com/anthropics/skills @ e4bb5d9 (2026-11-16), Apache-2.0; reviewed 20.11.2026: SKILL.md only, no scripts, no injections
+web-design-engineer — github.com/ConardLi/web-design-skill @ f2d7ade (2026-11-19), MIT; reviewed 20.11.2026: text references only, no hooks, no injections

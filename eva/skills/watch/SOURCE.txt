@@ -1,0 +1,1 @@
+commit 03ceb42 (bradautomates/claude-video, MIT), installed 2026-11-18
